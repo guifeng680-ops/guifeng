@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《剥夺者》第一关 Demo · 枯井边的骑士</title>
+<style>
+  :root{
+    --bg:#16120e; --panel:#211b15; --panel2:#2a221b;
+    --copper:#b5854a; --copper-dim:#8a6234; --line:#4a3a28;
+    --text:#d9cdb8; --text-dim:#9a8c74; --hp:#c0563f; --hp-heal:#7fae6b;
+    --affix:#9a6fc0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:radial-gradient(circle at 50% 0%, #241c14 0%, #120e0a 70%);
+    color:var(--text);
+    font-family:"Source Han Sans","Microsoft YaHei","微软雅黑",sans-serif;
+    line-height:1.7; min-height:100vh; padding:24px 14px;
+  }
+  .wrap{max-width:860px;margin:0 auto;}
+  header{text-align:center;border-bottom:2px solid var(--copper-dim);padding-bottom:14px;margin-bottom:18px;}
+  header h1{font-size:22px;color:var(--copper);letter-spacing:2px;}
+  header .sub{color:var(--text-dim);font-size:13px;margin-top:4px;}
+  /* HUD */
+  .hud{display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+       background:var(--panel);border:1px solid var(--line);border-radius:10px;
+       padding:12px 16px;margin-bottom:16px;position:sticky;top:8px;z-index:5;
+       box-shadow:0 4px 16px rgba(0,0,0,.4);}
+  .hud .lab{font-size:12px;color:var(--text-dim);}
+  .lifebar{flex:1;min-width:200px;}
+  .lifebar .track{height:16px;background:#120d09;border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative;}
+  .lifebar .fill{height:100%;background:linear-gradient(90deg,#7a2f22,var(--hp));transition:width .5s ease;}
+  .lifebar .num{position:absolute;right:8px;top:0;font-size:12px;line-height:16px;color:#fff;text-shadow:0 1px 2px #000;}
+  .affix{font-size:12px;}
+  .affix .chip{display:inline-block;background:var(--panel2);border:1px solid var(--affix);
+    color:var(--affix);border-radius:6px;padding:2px 8px;margin:2px 3px 2px 0;font-size:12px;}
+  .flash{font-weight:bold;font-size:13px;margin-left:4px;animation:pop .6s ease;}
+  .flash.dmg{color:var(--hp);} .flash.heal{color:var(--hp-heal);}
+  @keyframes pop{0%{opacity:0;transform:translateY(6px);}30%{opacity:1;transform:translateY(0);}100%{opacity:.4;}}
+  /* Scene */
+  .scene{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:22px 24px;min-height:180px;margin-bottom:16px;}
+  .scene .phase{font-size:12px;color:var(--copper);letter-spacing:3px;margin-bottom:10px;}
+  .scene p{margin:8px 0;}
+  .spk{color:var(--copper);font-weight:bold;}
+  .quote{color:#e8ddc7;font-style:italic;}
+  .sys{color:var(--text-dim);font-size:13px;}
+  .evid{color:var(--hp-heal);}
+  .opt-list{display:flex;flex-direction:column;gap:10px;margin-bottom:18px;}
+  button.opt{
+    text-align:left;background:var(--panel2);color:var(--text);
+    border:1px solid var(--line);border-left:4px solid var(--copper-dim);
+    border-radius:8px;padding:12px 16px;cursor:pointer;font-size:15px;
+    transition:all .15s;font-family:inherit;
+  }
+  button.opt:hover:not(:disabled){background:#33281d;border-left-color:var(--copper);transform:translateX(3px);}
+  button.opt:disabled{opacity:.4;cursor:not-allowed;border-left-color:#555;}
+  button.opt .tag{color:var(--copper);font-weight:bold;}
+  button.opt .hint{display:block;font-size:12px;color:var(--text-dim);margin-top:2px;}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  button.mini{background:transparent;border:1px solid var(--copper-dim);color:var(--copper);
+    border-radius:6px;padding:6px 14px;cursor:pointer;font-size:13px;font-family:inherit;}
+  button.mini:hover{background:var(--panel2);}
+  /* replay */
+  .replay{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:16px 20px;margin-bottom:16px;display:none;}
+  .replay.show{display:block;}
+  .replay h3{font-size:14px;color:var(--copper);margin-bottom:8px;}
+  .replay ol{margin-left:20px;} .replay li{margin:4px 0;font-size:13px;}
+  .replay .d{color:var(--hp);} .replay .h{color:var(--hp-heal);}
+  /* result */
+  .result table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;}
+  .result th,.result td{border:1px solid var(--line);padding:8px 10px;text-align:left;}
+  .result th{background:var(--panel2);color:var(--copper);}
+  .dead{color:var(--hp);font-size:20px;text-align:center;font-weight:bold;margin:30px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>《剥夺者》Depriver</h1>
+    <div class="sub">第一关 · 枯井边的骑士 — 文字交互白盒 Demo</div>
+  </header>
+
+  <div class="hud">
+    <div class="lifebar">
+      <div class="lab">寿命 <span id="lifeflash"></span></div>
+      <div class="track"><div class="fill" id="fill"></div><div class="num" id="num">100 / 100</div></div>
+    </div>
+    <div class="affix" id="affix"><span class="lab">词缀：</span></div>
+  </div>
+
+  <div class="scene" id="scene"></div>
+  <div class="opt-list" id="opts"></div>
+
+  <div class="replay" id="replay"><h3>路线回放 · 本次分支与寿命收支</h3><ol id="rlist"></ol></div>
+
+  <div class="bar">
+    <button class="mini" id="restart">重新开始（可反复体验不同分支）</button>
+    <span class="sys" id="tip">线索栏：—</span>
+  </div>
+</div>
+
+<script>
+let S;
+function fresh(){
+  return {
+    life:100, max:100,
+    affix:["【神明·傲慢】Ⅰ"],
+    ev:{well:false, gear:false, grass:false},
+    state:null,          // '动摇'|'狂暴'|'空壳'
+    replay:[],
+    route:"", next2:"", next3:""
+  };
+}
+function $(id){return document.getElementById(id);}
+function flash(v){ // v 负数=扣
+  const f=$("lifeflash");
+  f.className="flash "+(v<0?"dmg":"heal");
+  f.textContent=(v<0?"": "+")+v+" 寿命";
+  setTimeout(()=>{f.textContent="";},1400);
+}
+function updHud(){
+  $("fill").style.width=Math.max(0,S.life/S.max*100)+"%";
+  $("num").textContent=S.life+" / "+S.max;
+  $("affix").innerHTML="<span class='lab'>词缀：</span>"+
+    S.affix.map(a=>"<span class='chip'>"+a+"</span>").join("");
+  const have=[];
+  if(S.ev.well)have.push("井底无水");
+  if(S.ev.gear)have.push("机械之躯");
+  if(S.ev.grass)have.push("漫长岁月");
+  $("tip").textContent="线索栏："+(have.length?have.join(" · "):"—");
+}
+function scene(phase,html){ $("scene").innerHTML="<div class='phase'>"+phase+"</div>"+html; }
+function opt(list){
+  $("opts").innerHTML="";
+  list.forEach(o=>{
+    const b=document.createElement("button");
+    b.className="opt"; b.innerHTML=o.label;
+    b.disabled=!!o.disabled;
+    if(!o.disabled)b.onclick=o.fn;
+    $("opts").appendChild(b);
+  });
+}
+function rec(text,delta){ S.replay.push({text,delta}); }
+function die(){
+  scene("失败","<div class='dead'>寿命归零，你陨落了。</div>"+
+    "<p class='sys'>（这一关的沉默路线会真实扣血，是本关的死亡教学。点击下方重新开始。）</p>");
+  opt([{label:"<span class='tag'>▶</span> 重新开始",fn:init}]);
+  updHud();
+}
+function showReplay(){
+  $("replay").classList.add("show");
+  $("rlist").innerHTML=S.replay.map(r=>
+    "<li>"+r.text+(r.delta!==undefined&&r.delta!==0?
+      " <span class='"+(r.delta<0?"d":"h")+"'>("+(r.delta<0?"":"+")+r.delta+")</span>":"")+
+    "</li>").join("");
+}
+function result(){
+  let row="";
+  const eff={"【骑士的残响】":"寿命上限+20，后续四关各恢复5点","【狂徒的执念】":"强制命令寿命消耗减半","【朽木的等待】":"每关首次非战斗沉默/等待免消耗"};
+  const gained=S.affix.filter(a=>a.indexOf("傲慢")<0);
+  row+="<tr><td>本次剩余寿命</td><td>"+S.life+" / "+S.max+"</td></tr>";
+  row+="<tr><td>获得词缀</td><td>"+(gained.length?gained.map(g=>g+"（"+(eff[g]||"")+"）").join("<br>"):"无")+"</td></tr>";
+  row+="<tr><td>第二关</td><td>"+S.next2+"</td></tr>";
+  row+="<tr><td>第三关</td><td>"+S.next3+"</td></tr>";
+  scene("第五阶段 · 结算",
+    "<p class='quote'>你跨过枯井。风依旧从井底吹出，只是这一次，没有人再阻止你。</p>"+
+    "<div class='result'><table><tr><th>结算项</th><th>结果</th></tr>"+row+"</table></div>"+
+    (gained.length?"<p class='sys'>提示：认知路线带来的词缀，代表了不同的成长方向；而击败NPC并不等于剥夺NPC。</p>":
+      "<p class='sys'>提示：这条路线安全通过，但没有获得词缀——短期安全与长期成长/风险之间，你做了交换。</p>"));
+  opt([{label:"<span class='tag'>▶</span> 重新开始 · 体验其他分支",fn:init}]);
+  showReplay(); updHud();
+}
+
+/* ============ 流程 ============ */
+function init(){
+  S=fresh(); $("replay").classList.remove("show"); updHud();
+  // 前置可选环境提示（机械残骸）
+  scene("序 · 荒途",
+    "<p class='sys'>远处是干涸的废土，一口枯井孤零零立在荒地中央。一名全身重甲的骑士守在井边，盔甲锈蚀、接缝长满枯草，胸口有一个贯穿破洞，隐约露出机械齿轮。</p>"+
+    "<p>不远处的荒地上散落着几具机械残骸——它们没有继续战斗，却也没有真正消失，部分结构仍然完整，仿佛在等待某个重新启动的机会。</p>"+
+    "<p class='quote'>似乎，有时候放弃战斗只会让风险继续累积。</p>");
+  opt([
+    {label:"<span class='tag'>▶</span> 留意残骸，走向骑士",fn:()=>{rec("在残骸前驻足，读到风险提示：放弃战斗可能让风险累积。",0);faceKnight();}},
+    {label:"<span class='tag'>▶</span> 不理会，直接走向骑士",fn:()=>{rec("未理会机械残骸。",0);faceKnight();}},
+  ]);
+}
+function faceKnight(){
+  scene("第一阶段 · 初次交锋",
+    "<p>骑士拔剑指向你。</p>"+
+    "<p><span class='spk'>骑士：</span><span class='quote'>“停下！禁止前进！”</span></p>"+
+    "<p><span class='spk'>骑士：</span><span class='quote'>“主上有令，任何人不得靠近圣泉！”</span></p>");
+  firstEncounter();
+}
+function firstEncounter(){
+  opt([
+    {label:"<span class='tag'>▶ A</span> 强制命令<span class='hint'>消耗10寿命，直接压制骑士通过（第二关会遭遇复仇Boss）</span>",fn:doForce},
+    {label:"<span class='tag'>▶ B</span> 环境调查<span class='hint'>观察周围，收集线索</span>",fn:investigate},
+    {label:"<span class='tag'>▶ C</span> 沉默<span class='hint'>不回应（骑士会主动攻击，风险自负）</span>",fn:doSilent},
+  ]);
+}
+function doForce(){
+  S.life-=10; updHud(); flash(-10);
+  rec("选择 A：强制命令，消耗寿命", -10);
+  if(S.life<=0){die();return;}
+  scene("第一阶段 · 初次交锋",
+    "<p><span class='spk'>玩家：</span><span class='quote'>“让开！”</span></p>"+
+    "<p class='sys'>骑士的身体突然僵住，仿佛有一股无法抗拒的力量压在他的肩上。他被迫单膝跪地，剑随之垂落。</p>"+
+    "<p><span class='spk'>骑士：</span><span class='quote'>“你……！这是……怎么回事？不可能……”</span></p>"+
+    "<p class='sys'>你安全通过。骑士受到压制，但没有失去自身意志——他把这份屈辱记了下来。</p>");
+  S.next2="骑士黑化，以复仇Boss身份出现"; S.next3="无特殊机械核心事件"; S.route="强制命令";
+  opt([{label:"<span class='tag'>▶</span> 继续",fn:result}]);
+}
+function doSilent(){
+  S.life-=15; updHud(); flash(-15);
+  rec("选择 C：沉默，遭骑士攻击", -15);
+  if(S.life<=0){die();return;}
+  scene("第一阶段 · 初次交锋",
+    "<p class='sys'>你没有回应。骑士认为你在挑衅，挥剑劈来——你损失了 15 点寿命。</p>"+
+    "<p class='sys'>你还活着。骑士重新举剑，你可以再选一次。</p>");
+  firstEncounter();
+}
+/* 环境调查 */
+function investigate(){
+  const pts=[
+    {key:"well",name:"调查【枯井】"},
+    {key:"gear",name:"调查【骑士胸口】"},
+    {key:"grass",name:"调查【骑士盔甲上的枯草】"},
+  ];
+  function draw(){
+    updHud();
+    scene("第二阶段 · 环境调查",
+      "<p class='sys'>调查不会直接告诉你该选哪条路，只提供能够支持判断的事实。可重复查看。</p>");
+    const list=[];
+    pts.forEach(p=>{
+      list.push({label:(S.ev[p.key]?"<span class='tag'>✔</span> ":"<span class='tag'>▶</span> ")+p.name+(S.ev[p.key]?"<span class='hint'>已调查</span>":""),fn:()=>doProbe(p)});
+    });
+    list.push({label:"<span class='tag'>▶</span> 结束调查 · 前往认知交锋",fn:engage});
+    opt(list);
+  }
+  function doProbe(p){
+    const txt={
+      well:"<p class='sys'>井口已经干裂，井壁布满风化痕迹。你向井内观察——底部完全干涸，没有任何水源残留。</p><p class='evid'>获得线索：【井底无水】</p>",
+      gear:"<p class='sys'>透过胸口的贯穿破洞，你看到内部并非血肉，而是锈蚀的机械齿轮，缓慢而断续地运转。</p><p class='evid'>获得线索：【机械之躯】</p>",
+      grass:"<p class='sys'>盔甲接缝间长出枯草，有的已完全干枯，根系延伸进装甲内部。这显然不是短时间内形成的。</p><p class='evid'>获得线索：【漫长岁月】</p>"
+    };
+    if(!S.ev[p.key]){S.ev[p.key]=true; rec("调查 "+p.name,0);}
+    scene("第二阶段 · 环境调查", txt[p.key]);
+    opt([{label:"<span class='tag'>▶</span> 返回调查点",fn:draw},{label:"<span class='tag'>▶</span> 结束调查 · 前往认知交锋",fn:engage}]);
+    updHud();
+  }
+  draw();
+}
+/* 认知交锋 */
+function engage(){
+  scene("第三阶段 · 认知交锋",
+    "<p class='sys'>三个选项互斥，选定后无法返回调查阶段更换路线。未满足线索条件的选项被置灰。</p>");
+  opt([
+    {label:"<span class='tag'>▶ B1</span> 质疑水源<span class='hint'>需【井底无水】→ 动摇</span>",disabled:!S.ev.well,fn:()=>{
+      rec("选择 B1：质疑水源 → 骑士动摇",0);
+      scene("第三阶段 · 认知交锋",
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你守护的圣泉在哪里？”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“就在这里。”</span></p>"+
+        "<p><span class='spk'>玩家：</span><span class='quote'>“那你为什么不看看井底？”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“……不可能。主上说过，圣泉就在这里。我只需要继续守护……”</span></p>"+
+        "<p class='sys'>骑士低头看向枯井，进入<span class='evid'>动摇</span>状态。</p>");
+      S.state="动摇"; opt([{label:"<span class='tag'>▶</span> 进入终极剥夺",fn:finalStage}]);
+    }},
+    {label:"<span class='tag'>▶ B2</span> 质疑时间<span class='hint'>需【漫长岁月】→ 狂暴</span>",disabled:!S.ev.grass,fn:()=>{
+      rec("选择 B2：质疑时间 → 骑士狂暴",0);
+      scene("第三阶段 · 认知交锋",
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你知道盔甲上的草长了多久吗？”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“这与你无关！”</span></p>"+
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你在这里等了多久？”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“主人会回来的！”</span></p>"+
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你确定？”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“住口！主人绝不会抛弃我！”</span></p>"+
+        "<p class='sys'>你故意触碰他最不愿面对的事。骑士进入<span class='hp' style='color:var(--hp)'>狂暴</span>状态。</p>");
+      S.state="狂暴"; opt([{label:"<span class='tag'>▶</span> 进入终极剥夺",fn:finalStage}]);
+    }},
+    {label:"<span class='tag'>▶ B3</span> 双重打击<span class='hint'>需【井底无水】+【漫长岁月】→ 空壳（跳过终极剥夺，无词缀）</span>",
+      disabled:!(S.ev.well&&S.ev.grass),fn:()=>{
+      rec("选择 B3：双重打击 → 骑士空壳化（剥夺失败，无词缀）",0);
+      scene("第三阶段 · 认知交锋",
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你守着一口干涸的井，等了这么多年。你等待的主上，也许早就不会回来了。”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“……主上……”</span></p>"+
+        "<p class='sys'>骑士逐渐失去回应。胸口齿轮缓缓停转，身体失去支撑，跪倒在地。</p>"+
+        "<p class='sys'>你安全通过，却没有获得词缀——一次性否定到底的人，没有可供剥夺的残余执念。<span class='evid'>获得剧情线索【被抛弃的守誓者】。</span></p>");
+      S.state="空壳"; S.next2="骑士以非敌对空壳出现"; S.next3="敌对单位可能回收机械核心，形成强化敌人"; S.route="B3 双重打击";
+      opt([{label:"<span class='tag'>▶</span> 继续（进入结算）",fn:result}]);
+    }},
+  ]);
+}
+/* 终极剥夺 */
+function finalStage(){
+  scene("第四阶段 · 终极剥夺",
+    "<p class='sys'>骑士当前状态："+S.state+"。选项按其状态与线索开放，不满足者隐藏。</p>");
+  const list=[];
+  if(S.state==="动摇"){
+    list.push({label:"<span class='tag'>▶ A</span> 理智击溃<span class='hint'>需【动摇】→ 骑士的残响</span>",fn:()=>{
+      rec("选择 A：理智击溃 → 获得【骑士的残响】",0);
+      scene("第四阶段 · 终极剥夺",
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你说自己获得了永生。可你看看自己——你的身体早已不是血肉，而是一具不断腐朽的机械。”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“我……这就是……永生？”</span></p>"+
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你守护的究竟是圣泉，还是主人留给你的一个谎言？”</span></p>"+
+        "<p><span class='spk'>骑士：</span><span class='quote'>“原来……我一直在这里，等一个不会再回来的人。”</span></p>"+
+        "<p class='sys'>骑士逐渐平静，身体开始消散。他一生的执念，化作了你的血肉。</p>"+
+        "<p class='evid'>获得词缀：【骑士的残响】（寿命上限+20，后续四关各恢复5点）</p>");
+      var _old=S.life; S.max+=20; S.life=Math.min(S.life+5, S.max); updHud(); var _d=S.life-_old; if(_d>0)flash(_d);
+      S.affix.push("【骑士的残响】");
+      S.next2="骑士平静消散"; S.next3="无特殊机械核心事件"; S.route="B1 → A 理智击溃";
+      opt([{label:"<span class='tag'>▶</span> 继续",fn:result}]);
+    }});
+  }
+  if(S.state==="狂暴"){
+    list.push({label:"<span class='tag'>▶ B</span> 激怒反杀<span class='hint'>需【狂暴】，扣10寿命 → 狂徒的执念</span>",fn:()=>{
+      S.life-=10; updHud(); flash(-10);
+      rec("选择 B：激怒反杀（扣寿命）→ 获得【狂徒的执念】", -10);
+      if(S.life<=0){die();return;}
+      scene("第四阶段 · 终极剥夺",
+        "<p><span class='spk'>玩家：</span><span class='quote'>“你不是一直相信主人会回来吗？那就继续等着吧，等一个可能早就死掉的人。”</span></p>"+
+        "<p class='sys'>骑士怒吼着冲来，胸口齿轮因过度运转而卡死，身体骤然僵住，重重倒下。你损失了10点寿命。</p>"+
+        "<p class='evid'>获得词缀：【狂徒的执念】（强制命令寿命消耗永久减半，最低1点）</p>");
+      S.affix.push("【狂徒的执念】");
+      S.next2="骑士机械失控后倒下"; S.next3="无特殊机械核心事件"; S.route="B2 → B 激怒反杀";
+      opt([{label:"<span class='tag'>▶</span> 继续",fn:result}]);
+    }});
+  }
+  // C 动摇或狂暴可选
+  list.push({label:"<span class='tag'>▶ C</span> 沉默等待<span class='hint'>需【动摇或狂暴】，先扣10、获得词缀时返还 → 朽木的等待</span>",fn:()=>{
+    S.life-=10; rec("选择 C：沉默等待（先扣10）", -10);
+    if(S.life<=0){die();return;}
+    S.life+=10; rec("获得词缀时返还本次消耗", +10);
+    updHud();
+    scene("第四阶段 · 终极剥夺",
+      S.state==="动摇"?
+        "<p class='sys'>你不再施压。骑士开始自我反思，试图寻找主人承诺仍在的证据，却无法解释眼前的事实。最终，他停止坚持。</p>":
+        "<p class='sys'>你一动不动。骑士仍试图攻击，但机械结构已无法支撑，最终因运转失衡而耗尽动力，无声倒下。期间无意识挥剑，你损失10点寿命。</p>"+
+        "<p class='sys'>获得词缀时，返还了本次消耗的10点寿命。</p>"+
+        "<p class='evid'>获得词缀：【朽木的等待】（每关首次非战斗沉默/等待交互免消耗）</p>");
+    S.affix.push("【朽木的等待】");
+    S.next2="骑士停止行动，不再主动敌对"; S.next3="无特殊机械核心事件"; S.route=(S.state==="动摇"?"B1":"B2")+" → C 沉默等待";
+    opt([{label:"<span class='tag'>▶</span> 继续",fn:result}]);
+  }});
+  opt(list);
+}
+
+$("restart").onclick=init;
+init();
+</script>
+</body>
+</html>
